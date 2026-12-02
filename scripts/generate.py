@@ -4,6 +4,7 @@ Lancé chaque jour par .github/workflows/refresh.yml.
 Variables : GITHUB_TOKEN (obligatoire), GH_USER (défaut : AlixCORBIN).
 Sans token, `--demo` produit des données factices pour prévisualiser.
 """
+import base64
 import json
 import os
 import random
@@ -247,11 +248,57 @@ text{{font-family:{FONT}}}
 '''
 
 
+# ---------------------------------------------------------------- carte complète (fond blanc)
+
+TILES = [ "profil", "but", "alternance", "ihm", "casino", "trackmerdia", "mii", "arduino", "stats", "stage", "groupes", "culture" ]
+SKILLS = "https://skillicons.dev/icons?i=js,nodejs,python,java,html,css,threejs,supabase,mysql,arduino,linux,git&perline=12"
+
+
+def uri( svg_text ):
+	return "data:image/svg+xml;base64," + base64.b64encode( svg_text.encode( "utf-8" ) ).decode()
+
+
+def skills_svg():
+	try:
+		with urllib.request.urlopen( urllib.request.Request( SKILLS, headers={ "User-Agent": "Mozilla/5.0" } ), timeout=20 ) as r:
+			return r.read().decode( "utf-8" )
+	except Exception as e:
+		print( "skillicons indisponible :", e, file=sys.stderr )
+		cached = OUT / "skills.svg"
+		return cached.read_text( encoding="utf-8" ) if cached.exists() else None
+
+
+def profile_svg( board, menubar, skills ):
+	W = 900
+	parts, y = [], 20
+	for i, name in enumerate( TILES ):
+		t = ( OUT / "tiles" / f"{name}.svg" ).read_text( encoding="utf-8" )
+		parts.append( f'<image href="{uri( t )}" x="{50 + ( i % 4 ) * 200}" y="{y + ( i // 4 ) * 116}" width="200" height="116"/>' )
+	y += 3 * 116 + 20
+	about = ( OUT / "about.svg" ).read_text( encoding="utf-8" )
+	parts.append( f'<image href="{uri( about )}" x="20" y="{y}" width="860" height="300"/>' )
+	y += 300 + 20
+	if skills:
+		parts.append( f'<image href="{uri( skills )}" x="{( W - 666.75 ) / 2}" y="{y}" width="666.75" height="48"/>' )
+		y += 48 + 20
+	parts.append( f'<image href="{uri( board )}" x="20" y="{y}" width="860" height="350"/>' )
+	y += 350 + 20
+	parts.append( f'<image href="{uri( menubar )}" x="20" y="{y}" width="860" height="150"/>' )
+	H = y + 150 + 20
+	return ( f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" '
+		f'aria-label="Profil d\'Alix Corbin façon menu de console : chaînes du portfolio, à propos, contributions GitHub.">'
+		f'<rect width="{W}" height="{H}" rx="24" fill="#ffffff"/>' + "".join( parts ) + "</svg>\n" )
+
+
 def main():
 	data = demo() if "--demo" in sys.argv else fetch()
 	OUT.mkdir( parents=True, exist_ok=True )
-	( OUT / "board.svg" ).write_text( board_svg( data ), encoding="utf-8" )
-	( OUT / "menubar.svg" ).write_text( menubar_svg(), encoding="utf-8" )
+	board, menubar, skills = board_svg( data ), menubar_svg(), skills_svg()
+	( OUT / "board.svg" ).write_text( board, encoding="utf-8" )
+	( OUT / "menubar.svg" ).write_text( menubar, encoding="utf-8" )
+	if skills:
+		( OUT / "skills.svg" ).write_text( skills, encoding="utf-8" )
+	( OUT / "profile.svg" ).write_text( profile_svg( board, menubar, skills ), encoding="utf-8" )
 
 
 if __name__ == "__main__":

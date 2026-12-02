@@ -161,3 +161,57 @@ def main():
 
 if __name__ == "__main__":
 	main()
+
+
+def build_about():
+	W, H = 860, 300
+	chips = [ "BUT Informatique · IUT de Laval", "Alternant · Faure Herman", "Mesure de débit · La Ferté-Bernard" ]
+	chip_svg = ""
+	for i, c in enumerate( chips ):
+		y = 150 + i * 40
+		chip_svg += ( f'<rect x="44" y="{y}" width="268" height="30" rx="15" fill="#fff" stroke="#c9d3da"/>'
+			f'<circle cx="62" cy="{y+15}" r="5" fill="#4ac0e0"/>'
+			f'<text x="76" y="{y+20}" class="c">{c}</text>' )
+	blocks = [
+		( "En alternance", 36, [
+			"Développeur full-stack, de l'embarqué jusqu'au navigateur :",
+			"acquisition, temps réel, back-end, interface et déploiement.",
+			"Python, Node.js, MQTT, Socket.io, LaTeX, Linux.",
+		] ),
+		( "À côté", 158, [
+			"Mon portfolio façon console de salon sert de terrain de jeu :",
+			"casino 3D multijoueur, jeu de course avec éditeur de circuits,",
+			"éditeur de Mii.",
+		] ),
+	]
+	blk = ""
+	for title, y, lines in blocks:
+		h = 44 + len( lines ) * 19
+		blk += ( f'<rect x="354" y="{y}" width="462" height="{h}" rx="16" fill="#fff" stroke="#c9d3da"/>'
+			f'<rect x="354" y="{y+14}" width="4" height="{h-28}" rx="2" fill="#4ac0e0"/>'
+			f'<text x="374" y="{y+24}" class="bt">{title}</text>' )
+		for i, l in enumerate( lines ):
+			blk += f'<text x="374" y="{y+46+i*19}" class="b">{l}</text>'
+	return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-label="À propos : Alix Corbin, apprenti développeur, alternant chez Faure Herman, étudiant en BUT Informatique à l'IUT de Laval.">
+<style>
+text{{font-family:{FONT}}}
+.n{{font-size:30px;font-weight:900;fill:#2c3e50;letter-spacing:1px}}
+.r{{font-size:14px;font-weight:800;fill:#0091d5}}
+.c{{font-size:13px;font-weight:800;fill:#5b6b7a}}
+.bt{{font-size:15px;font-weight:900;fill:#2c3e50}}
+.b{{font-size:13.5px;font-weight:700;fill:#5b6b7a}}
+</style>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef1f3"/></linearGradient>
+<pattern id="lines" width="6" height="6" patternUnits="userSpaceOnUse"><line x1="0" y1="5.5" x2="6" y2="5.5" stroke="#dfe4e8" stroke-width="1"/></pattern>
+</defs>
+<rect x="2" y="2" width="{W-4}" height="{H-4}" rx="22" fill="url(#bg)" stroke="#b9bec3" stroke-width="2.5"/>
+<rect x="8" y="8" width="{W-16}" height="{H-16}" rx="18" fill="url(#lines)" opacity=".5"/>
+<text x="44" y="82" class="n">ALIX CORBIN</text>
+<text x="44" y="108" class="r">Apprenti développeur</text>
+<text x="44" y="127" class="r">3e année de BUT Informatique</text>
+{chip_svg}
+<line x1="336" y1="40" x2="336" y2="{H-40}" stroke="#d3d9de" stroke-width="1.5"/>
+{blk}
+</svg>
+'''
