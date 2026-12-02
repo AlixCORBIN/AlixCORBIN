@@ -165,7 +165,7 @@ if __name__ == "__main__":
 
 def build_about():
 	W, H = 860, 300
-	chips = [ "BUT Informatique · IUT de Laval", "Alternant · Faure Herman", "Mesure de débit · La Ferté-Bernard" ]
+	chips = [ "BUT Informatique · IUT de Laval", "Alternant · Faure Herman", "Bac STI2D · option SIN" ]
 	chip_svg = ""
 	for i, c in enumerate( chips ):
 		y = 150 + i * 40
