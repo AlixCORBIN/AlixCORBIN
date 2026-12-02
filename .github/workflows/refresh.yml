@@ -2,7 +2,7 @@ name: Rafraîchir le profil
 
 on:
   schedule:
-    - cron: "17 4 * * *"
+    - cron: "7 23 * * *"
   workflow_dispatch:
 
 permissions:

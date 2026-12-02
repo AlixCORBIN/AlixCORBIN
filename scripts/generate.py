@@ -1,12 +1,13 @@
 """Génère les SVG dynamiques du README (écran d'accueil, tableau d'affichage, barre du menu).
 
 Lancé chaque jour par .github/workflows/refresh.yml.
-Variables : GITHUB_TOKEN (obligatoire), GH_USER (défaut : AlixCORBIN).
+Variables : GITHUB_TOKEN (facultatif, pour l API), GH_USER (défaut : AlixCORBIN).
 Sans token, `--demo` produit des données factices pour prévisualiser.
 """
 import base64
 import json
 import os
+import re
 import random
 import sys
 import urllib.request
@@ -22,56 +23,68 @@ TZ = ZoneInfo( "Europe/Paris" )
 JOURS = [ "lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim." ]
 MOIS = [ "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc." ]
 
-QUERY = """
-query($login:String!){
-  user(login:$login){
-    contributionsCollection{
-      contributionCalendar{ totalContributions weeks{ contributionDays{ date contributionCount } } }
-    }
-    repositories(ownerAffiliations:OWNER, isFork:false, first:100, orderBy:{field:PUSHED_AT,direction:DESC}){
-      totalCount
-      nodes{ stargazerCount languages(first:10, orderBy:{field:SIZE,direction:DESC}){ edges{ size node{ name color } } } }
-    }
-  }
-}"""
+UA = { "User-Agent": "Mozilla/5.0 (profil AlixCORBIN)" }
+
+
+def get( url, api=False ):
+	headers = dict( UA )
+	token = os.environ.get( "GITHUB_TOKEN" )
+	if api and token:
+		headers["Authorization"] = f"Bearer {token}"
+	with urllib.request.urlopen( urllib.request.Request( url, headers=headers ), timeout=30 ) as r:
+		return r.read().decode( "utf-8" )
 
 
 def fetch():
-	token = os.environ["GITHUB_TOKEN"]
-	req = urllib.request.Request(
-		"https://api.github.com/graphql",
-		data=json.dumps( { "query": QUERY, "variables": { "login": USER } } ).encode(),
-		headers={ "Authorization": f"bearer {token}", "Content-Type": "application/json" },
-	)
-	with urllib.request.urlopen( req, timeout=30 ) as r:
-		payload = json.load( r )
-	if "errors" in payload:
-		raise SystemExit( payload["errors"] )
-	u = payload["data"]["user"]
-	days = [ ( date.fromisoformat( d["date"] ), d["contributionCount"] )
-		for w in u["contributionsCollection"]["contributionCalendar"]["weeks"] for d in w["contributionDays"] ]
+	"""Même source que le graphe affiché sous le README : la page publique des contributions."""
+	html = get( f"https://github.com/users/{USER}/contributions" )
+	tips = {}
+	for m in re.finditer( r'<tool-tip[^>]*\bfor="([^"]+)"[^>]*>([^<]*)</tool-tip>', html ):
+		n = re.match( r"\s*([\d,]+) contribution", m.group( 2 ) )
+		tips[m.group( 1 )] = int( n.group( 1 ).replace( ",", "" ) ) if n else 0
+	days = []
+	for m in re.finditer( r'<td[^>]*>', html ):
+		td = m.group( 0 )
+		d, i, lv = ( re.search( rf'{k}="([^"]+)"', td ) for k in ( "data-date", "id", "data-level" ) )
+		if d and i and lv:
+			days.append( ( date.fromisoformat( d.group( 1 ) ), tips.get( i.group( 1 ), 0 ), int( lv.group( 1 ) ) ) )
+	if not days:
+		raise SystemExit( "Calendrier des contributions introuvable" )
+	days.sort()
+
+	repos = [ r for r in json.loads( get( f"https://api.github.com/users/{USER}/repos?per_page=100&type=owner", api=True ) ) if not r["fork"] ]
 	langs = {}
-	for repo in u["repositories"]["nodes"]:
-		for e in repo["languages"]["edges"]:
-			name = e["node"]["name"]
-			size, color = langs.get( name, ( 0, e["node"]["color"] ) )
-			langs[name] = ( size + e["size"], color or "#9aa5ae" )
+	for r in repos:
+		for name, size in json.loads( get( r["languages_url"], api=True ) ).items():
+			prev = langs.get( name, ( 0, LANG_COLORS.get( name, "#9aa5ae" ) ) )
+			langs[name] = ( prev[0] + size, prev[1] )
 	return {
 		"days": days,
-		"total": u["contributionsCollection"]["contributionCalendar"]["totalContributions"],
-		"repos": u["repositories"]["totalCount"],
-		"stars": sum( r["stargazerCount"] for r in u["repositories"]["nodes"] ),
+		"total": sum( c for _, c, _ in days ),
+		"repos": len( repos ),
+		"stars": sum( r["stargazers_count"] for r in repos ),
 		"langs": langs,
 	}
+
+
+LANG_COLORS = {
+	"JavaScript": "#f1e05a", "TypeScript": "#3178c6", "Python": "#3572A5", "HTML": "#e34c26", "CSS": "#663399",
+	"PHP": "#4F5D95", "Java": "#b07219", "C": "#555555", "C++": "#f34b7d", "C#": "#178600", "Shell": "#89e051",
+	"PowerShell": "#012456", "Kotlin": "#A97BFF", "Dart": "#00B4AB", "Vue": "#41b883", "TeX": "#3D6117",
+	"SCSS": "#c6538c", "Go": "#00ADD8", "Rust": "#dea584", "Dockerfile": "#384d54", "Batchfile": "#C1F12E",
+}
 
 
 def demo():
 	today = datetime.now( TZ ).date()
 	start = today - timedelta( days=364 + ( today.weekday() + 1 ) % 7 )
 	rnd = random.Random( 4 )
-	days = [ ( start + timedelta( i ), rnd.choice( [ 0, 0, 1, 2, 3, 5, 8, 12 ] ) ) for i in range( ( today - start ).days + 1 ) ]
+	days = []
+	for i in range( ( today - start ).days + 1 ):
+		c = rnd.choice( [ 0, 0, 1, 2, 3, 5, 8, 12 ] )
+		days.append( ( start + timedelta( i ), c, min( 4, ( c + 2 ) // 3 ) ) )
 	return {
-		"days": days, "total": sum( c for _, c in days ), "repos": 14, "stars": 9,
+		"days": days, "total": sum( c for _, c, _ in days ), "repos": 14, "stars": 9,
 		"langs": { "JavaScript": ( 900, "#f1e05a" ), "Python": ( 400, "#3572A5" ), "HTML": ( 300, "#e34c26" ),
 			"CSS": ( 200, "#663399" ), "C++": ( 80, "#f34b7d" ), "Java": ( 60, "#b07219" ) },
 	}
@@ -79,14 +92,14 @@ def demo():
 
 def streaks( days ):
 	today = datetime.now( TZ ).date()
-	counts = { d: c for d, c in days }
+	counts = { d: c for d, c, _ in days }
 	cur = 0
 	d = today if counts.get( today, 0 ) else today - timedelta( 1 )
 	while counts.get( d, 0 ) > 0:
 		cur += 1
 		d -= timedelta( 1 )
 	best = run = 0
-	for _, c in sorted( days ):
+	for _, c, _ in sorted( days ):
 		run = run + 1 if c else 0
 		best = max( best, run )
 	return cur, best
@@ -137,17 +150,10 @@ def intro_svg():
 
 # ---------------------------------------------------------------- tableau d'affichage
 
-def level( c, peak ):
-	if c == 0:
-		return 0
-	return min( 4, 1 + int( 4 * c / ( peak + 1 ) ) )
-
-
 def board_svg( data ):
 	W, H = 860, 350
 	cur, best = streaks( data["days"] )
 	days = sorted( data["days"] )[-53 * 7:]
-	peak = sorted( c for _, c in days )[int( len( days ) * .95 )] or 1
 	colors = [ "#e9eef2", "#bfe9f5", "#7fd3ec", "#4ac0e0", "#0091d5" ]
 
 	cell, gap = 11, 3
@@ -155,11 +161,11 @@ def board_svg( data ):
 	first = days[0][0]
 	offset = ( first.weekday() + 1 ) % 7         # semaine commençant le dimanche, comme GitHub
 	cells, months, last_month = [], [], None
-	for i, ( d, c ) in enumerate( days ):
+	for i, ( d, c, lv ) in enumerate( days ):
 		k = i + offset
 		col, row = k // 7, k % 7
 		x, y = gx + col * ( cell + gap ), gy + row * ( cell + gap )
-		cells.append( f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{colors[level( c, peak )]}"><title>{d.isoformat()} : {c}</title></rect>' )
+		cells.append( f'<rect x="{x}" y="{y}" width="{cell}" height="{cell}" rx="3" fill="{colors[lv]}"><title>{d.isoformat()} : {c}</title></rect>' )
 		if d.day <= 7 and d.month != last_month and row == 0:
 			months.append( f'<text x="{x}" y="{gy-8}" class="s">{MOIS[d.month-1]}</text>' )
 			last_month = d.month
@@ -210,7 +216,7 @@ text{{font-family:{FONT}}}
 <clipPath id="cb"><rect x="52" y="248" width="{W-104}" height="10" rx="5"/></clipPath>
 <g clip-path="url(#cb)">{"".join( bar )}</g>
 {"".join( legend )}
-<text x="{W/2}" y="322" class="s" text-anchor="middle" font-size="11">Généré chaque jour depuis l'API GitHub</text>
+<text x="{W/2}" y="322" class="s" text-anchor="middle" font-size="11">Mis à jour chaque nuit depuis mon graphe de contributions GitHub</text>
 </svg>
 '''
 
