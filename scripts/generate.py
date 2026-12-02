@@ -154,7 +154,7 @@ def board_svg( data ):
 	W, H = 860, 350
 	cur, best = streaks( data["days"] )
 	days = sorted( data["days"] )[-53 * 7:]
-	colors = [ "#e9eef2", "#9ddcf1", "#5cc8e8", "#2fa9d8", "#0080c4" ]
+	colors = [ "#e9eef2", "#6fcdec", "#33b3e0", "#0d8fcc", "#005f9e" ]
 
 	cell, gap = 11, 3
 	gx, gy = 52, 126
