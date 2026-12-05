@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="860" height="150" viewBox="0 0 860 150" role="img" aria-label="Barre du menu : ven. 4 déc.">
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="150" viewBox="0 0 860 150" role="img" aria-label="Barre du menu : sam. 5 déc.">
 <style>
 text{font-family:Nunito, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif}
 .pulse{animation:p 3s ease-in-out infinite}
@@ -12,7 +12,7 @@ text{font-family:Nunito, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif}
 </defs>
 <path d="M0 46 H190 Q230 46 250 22 Q262 8 290 8 H570 Q598 8 610 22 Q630 46 670 46 H860 V150 H0 Z" fill="url(#bar)" stroke="#aab1b7" stroke-width="2"/>
 <path d="M0 52 H186 Q226 52 248 28 Q262 14 290 14 H570 Q598 14 612 28 Q634 52 674 52 H860" fill="none" stroke="#4ac0e0" stroke-width="2.5" class="pulse"/>
-<text x="430.0" y="74" text-anchor="middle" font-size="40" font-weight="800" fill="#8a949c" letter-spacing="1">ven. 4 déc.</text>
+<text x="430.0" y="74" text-anchor="middle" font-size="40" font-weight="800" fill="#8a949c" letter-spacing="1">sam. 5 déc.</text>
 <text x="430.0" y="106" text-anchor="middle" font-size="15" font-weight="800" fill="#9aa3aa">Portfolio Alix CORBIN</text>
 <g filter="url(#sh)"><circle cx="100" cy="102" r="38" fill="url(#btn)" stroke="#b4bbc1" stroke-width="2.5"/></g>
 <circle cx="100" cy="102" r="31" fill="none" stroke="#4ac0e0" stroke-width="2" class="pulse"/>
